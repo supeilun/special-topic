@@ -1,0 +1,18 @@
+{
+  "status": "✅ 完成",
+  "mode": "6軸",
+  "object_progress": {
+    "Propeller": 4,
+    "Engine": 4,
+    "esc": 4,
+    "frame": 4,
+    "frame1": 2
+  },
+  "total_per_object": {
+    "Propeller": 4,
+    "Engine": 4,
+    "esc": 4,
+    "frame": 4,
+    "frame1": 2
+  }
+}

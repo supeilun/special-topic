@@ -1,0 +1,2 @@
+1.cd "C:\special topic\niryohtml"
+2.python -m uvicorn main:app --reload

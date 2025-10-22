@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YOLO + Niryo 機械手臂控制台</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background-color: #f9f9f9;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 30px 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      padding: 20px;
+      margin-top: 20px;
+    }
+
+    label, select, button {
+      font-size: 16px;
+    }
+
+    select {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      margin-left: 10px;
+    }
+
+    button {
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 18px;
+      margin-top: 15px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #0056b3;
+    }
+
+    pre {
+      background-color: #f1f1f1;
+      border-left: 4px solid #007bff;
+      padding: 10px;
+      font-size: 15px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin-top: 10px;
+    }
+
+    #placedArea {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px;
+      background: #f0f0f0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    #progress-bar {
+      width: 100%;
+      height: 25px;
+      background-color: #ddd;
+      border-radius: 20px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    #progress-bar-filled {
+      height: 100%;
+      background-color: #28a745;
+      width: 0%;
+      transition: width 0.5s ease;
+    }
+
+    #armCanvas {
+      position: relative;
+      width: 100%;
+      height: 500px;
+      background: #e0e0e0;
+      border: 2px solid #999;
+      border-radius: 12px;
+      margin-top: 20px;
+      overflow: hidden;
+    }
+
+    .image {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      background-size: cover;
+      transition: left 0.5s ease, top 0.5s ease;
+    }
+
+    .image-container {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    img {
+      max-width: 80%;
+      height: auto;
+    }
+
+    #completion-message {
+      font-weight: bold;
+      font-size: 20px;
+      color: #28a745;
+      margin-top: 10px;
+    }
+
+    #final-photo {
+      display: none;
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    #final-photo img {
+      max-width: 400px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    #status {
+      white-space: pre-line;
+      margin-top: 10px;
+      line-height: 1.5;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚀 YOLO + Niryo 機械手臂操作介面</h1>
+
+    <div class="card">
+      <label for="mode">🔧 選擇模式：</label>
+      <select id="mode">
+        <option value="4軸">4軸</option>
+        <option value="6軸">6軸</option>
+      </select>
+
+      <br>
+      <button onclick="runPython()">執行辨識與夾取流程</button>
+      <pre id="output">等待執行...</pre>
+    </div>
+
+    <div class="card">
+      <h2>📦 零件放置圖</h2>
+      <p id="status">狀態：尚未開始</p>
+
+      <div id="progress-bar">
+        <div id="progress-bar-filled"></div>
+      </div>
+
+      <div id="placedArea"></div>
+    </div>
+
+    <div class="card">
+      <h2>📊 零件完成度</h2>
+      <div id="completion-message"></div>
+
+      <div id="final-photo">
+        <h3>完成照</h3>
+        <img id="mode-photo" src="">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const requiredParts = {
+      '4軸': { Propeller: 4, esc: 4, Engine: 4, frame: 4, frame1: 2 },
+      '6軸': { Propeller: 6, esc: 6, Engine: 6, frame: 6, frame1: 2 }
+    };
+
+    let currentMode = '4軸';
+
+    document.getElementById("mode").addEventListener("change", () => {
+      currentMode = document.getElementById("mode").value;
+      resetCompletionView();
+    });
+
+    function resetCompletionView() {
+      document.getElementById("final-photo").style.display = "none";
+      document.getElementById("completion-message").textContent = "";
+    }
+
+    async function runPython() {
+      const mode = document.getElementById("mode").value;
+      currentMode = mode;
+      const output = document.getElementById("output");
+      output.textContent = "🔄 執行中...";
+      resetCompletionView();
+
+      await fetch('/start-operation', { method: 'POST' });
+      const res = await fetch(`/run-script?mode=${mode}`);
+      const data = await res.json();
+      output.textContent = data.output;
+    }
+
+    function showCompletedImage(mode) {
+      const imageContainer = document.getElementById("final-photo");
+      const img = document.getElementById("mode-photo");
+      img.src = mode === '4軸' ? '/static/images/4axis.png' : '/static/images/6axis.png';
+      imageContainer.style.display = 'block';
+      document.getElementById("completion-message").textContent = "✅ 所有零件已完成！";
+    }
+
+    async function updatePlacedObjects() {
+      const res = await fetch('/get-placed-objects');
+      const data = await res.json();
+
+      const area = document.getElementById("placedArea");
+      area.innerHTML = "";
+
+      const count = {};
+      for (const part of data.placed) {
+        count[part] = (count[part] || 0) + 1;
+
+        const img = document.createElement("img");
+        img.src = `/static/images/${part}.png`;
+        img.alt = part;
+        img.style.width = "80px";
+        img.style.height = "80px";
+        area.appendChild(img);
+      }
+
+      const status = document.getElementById("status");
+      const required = requiredParts[currentMode];
+      let statusText = "狀態：\n";
+      let allDone = true;
+
+      for (const part in required) {
+        const current = count[part] || 0;
+        const goal = required[part];
+        statusText += `${part}: ${current}/${goal}\n`;
+        if (current < goal) allDone = false;
+      }
+
+      if (allDone) {
+        statusText += "✅ 零件都夾取完成！";
+        showCompletedImage(currentMode);
+      }
+
+      status.textContent = statusText;
+    }
+
+    async function fetchPosition() {
+      try {
+        const response = await fetch('/get-arm-position');
+        const data = await response.json();
+        const x = data.x;
+        const y = data.y;
+
+        const image = document.getElementById('image');
+        if (image) {
+          image.style.left = `${x}px`;
+          image.style.top = `${y}px`;
+        }
+      } catch (err) {
+        console.error("讀取位置失敗", err);
+      }
+    }
+
+    setInterval(updatePlacedObjects, 1000);
+    setInterval(fetchPosition, 1000);
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
